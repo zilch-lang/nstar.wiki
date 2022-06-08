@@ -213,3 +213,17 @@ The symbol part of this field is the index of the symbol (minus 1) inside the `.
 
 This field is used to add an offset to the base symbol's address.
 This makes it possible to reference an address from the beginning of a section (e.g. `.data + 4`) or other symbols.
+
+# The Program Header
+
+These headers are only really useful when building an executable ELF file or a shared object.
+The structure depends on the ELF file class (32 or 64 bit):
+
+- for 32 bit files:
+
+| Field name | Size | Description |
+|:----------:|:----:|:------------|
+| `p_type` | `sizeof Elf32_Word` | 
+
+- for 64 bit files:
+
