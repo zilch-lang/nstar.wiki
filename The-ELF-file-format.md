@@ -31,7 +31,7 @@ Its layout is as follows:
 | `e_shnum` | `sizeof Elf@@_Half` | | The number of entries in the "Section Header Table". 0 if the table is empty. |
 | `e_shstrndx` | `sizeof Elf@@_Half` | | The offset (in bytes, from the beginning of the file) of the `.shstrndx` file section, containing the names of every section in this file. |
 
-## The `e_ident` field
+### The `e_ident` field
 (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#_M/EI_NIDENT)
 
 | Field name⁽¹⁾ | Size (in bytes) | Default value? | Description |
@@ -45,7 +45,7 @@ Its layout is as follows:
 
 ⁽¹⁾ These names are not part of the official specification.
 
-## The `e_type` field
+### The `e_type` field
 (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#160)
 
 Below are the valid values as well as their meaning:
@@ -58,7 +58,7 @@ Below are the valid values as well as their meaning:
 | `ET_DYN` | A shared object (`.so`) which can be relocated by the dynamic interpreter at runtime. It cannot be executed on its own. |
 | `ET_CORE` | The specification defines it as a "core file", although the meaning of this is unknown. |
 
-## The `e_machine` field
+### The `e_machine` field
 (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#173)
 
 -----------------
@@ -80,7 +80,7 @@ This is its layout:
 | `sh_addralign` | `sizeof Elf64_Xword` or `sizeof Elf32_Word` | | The alignment of the section described. |
 | `sh_entsize` | `sizeof Elf64_Xword` or `sizeof Elf32_Word` | | The size of every entry if the section described is a table, else 0. |
 
-## The `sh_type` field
+### The `sh_type` field
 (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#430)
 
 Describes the kind of section this header points to.
@@ -99,7 +99,7 @@ Must be one of:
 | `SHT_NOBITS` | An empty section for program space with no data (bss). This is statically allocated at runtime. |
 | `SHT_DYNSYM` | The section is a dynamic linker symbol table. |
 
-## The `sh_flags` field
+### The `sh_flags` field
 (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#469)
 
 This field describes some flags which apply to the section described:
@@ -110,3 +110,65 @@ This field describes some flags which apply to the section described:
 | `SHF_ALLOC` | The section needs to be allocated during execution. This is needed, for example, if the section is writable. |
 | `SHF_EXECINSTR` | The section contains executable bits. |
 | `SHF_STRINGS` | The section contains NUL-terminated strings. |
+
+## Table entries for a symbol table
+
+A symbol table (described by a `SHT_SYMTAB` section) contains multiple entries, each described a single symbol.
+This table must start with an empty entry `{ .st_name = 0, .st_value = 0x0, .st_size = 0x0, .st_info = ELF@@_ST_INFO(STB_LOCAL, STT_NOTYPE), .st_other = STV_DEFAULT, .st_shndx = STN_UNDEF }`.
+
+### Structure of a symbol table entry
+(see https://code.woboq.org/userspace/glibc/elf/elf.h.html#517)
+
+This is one of the structures which changes depending on 32 or 64 bit object file.
+- For 32 bit, this is:
+
+| Field name | Size | Description |
+|:----------:|:----:|:------------|
+| `st_name` | `sizeof Elf32_Word` | The index (in bytes) of the symbol name in the string table. |
+| `st_value` | `sizeof Elf32_Addr` | The address of the value inside the referenced section. |
+| `st_size` | `sizeof Elf32_Word` | The size (in bytes) of the value. |
+| `st_info` | `sizeof unsigned char` | The type of a symbol alongside its binding. |
+| `st_other` | `sizeof unsigned char` | The visibility of a symbol. This needs to be encoded using the `ELF32_ST_VISIBILITY(o)` macro. |
+| `st_shndx` | `sizeof Elf32_Section` | The section index to reference which section this symbol is found inside. `STN_UNDEF` if no section references this symbol. |
+
+- For 64 bit, this is:
+
+| Field name | Size | Description |
+|:----------:|:----:|:------------|
+| `st_name` | `sizeof Elf64_Word` | The index (in bytes) of the symbol name in the string table. |
+| `st_info` | `sizeof unsigned char` | The type of a symbol alongside its binding. |
+| `st_other` | `sizeof unsigned char` | The visibility of a symbol. This needs to be encoded using the `ELF64_ST_VISIBILITY(o)` macro. |
+| `st_shndx` | `sizeof Elf64_Section` | The section index to reference which section this symbol is found inside. `STN_UNDEF` if no section references this symbol. |
+| `st_value` | `sizeof Elf64_Addr` | The address of the value inside the referenced section. |
+| `st_size` | `sizeof Elf64_XWord` | The size (in bytes) of the value. |
+
+### The `st_info` field
+
+This field describes the type and binding of a symbol.
+This is constructed using the `ELF@@_ST_INFO(binding, type)` macro which takes as parameter the following entries:
+
+- binding: (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#582)
+
+| Macro name | Description | 
+|:----------:|:------------|
+| `STB_LOCAL` | A local symbol, which can only be referenced from inside this object file. |
+| `STB_GLOBAL` | A global symbol, referenceable from other object files. |
+| `STB_WEAK` | TODO |
+
+- type: (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#594)
+
+| Macro name | Description |
+|:----------:|:------------|
+| `STT_NOTYPE` | No type specified. |
+| `STT_OBJECT` | This symbol describes a data object, mainly found in `.data` sections. |
+| `STT_FUNC` | Thie symbol is a code object, found in `.text` alike sections. |
+| `STT_SECTION` | The symbol relates to a section. |
+| `STT_FILE` | TODO |
+| `STT_COMMON` | TODO |
+| `STT_TLS` | The symbol is a thread-local data object. |
+
+### The `st_other` field
+(see https://code.woboq.org/userspace/glibc/elf/elf.h.html#618)
+
+This field describes the visibility of the symbol.
+The meaning of "visibility" is actually not really understood at this point.
