@@ -1,11 +1,11 @@
 There aren't a lot of resources directed towards documenting various executable file formats.
 The ELF file format is not an exception, unfortunately.
 
---------
-
 An ELF (Executable and Linkable Format) file is composed of multiple sections, each serving a different purpose.
 
-# The File header
+-----------------
+
+# The File Header
 
 The first section (at offset 0) is the file header, which indicates the file encoding, the target architecture, etc.
 All the macro names used below (all of which are capitalized identifiers) are defined in the header `elf.h` which is very likely to be shipped with a standard C compiler (such as GCC).
@@ -60,3 +60,53 @@ Below are the valid values as well as their meaning:
 
 ## The `e_machine` field
 (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#173)
+
+-----------------
+
+# The Section Header
+
+The Section Header describes a single section inside the file. (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#383)
+This is its layout:
+
+| Field name | Size (in bytes) | Default value? | Description |
+|:----------:|:---------------:|:--------------:|:------------|
+| `sh_name` | `sizeof Elf@@_Word` | | The offset (in bytes) from the beginning of the "Section String Table". This must point to a NUL-terminated string. |
+| `sh_type` | `sizeof Elf@@_Word` | | The type of the section described. |
+| `sh_flags` | `sizeof Elf64_Xword` or `sizeof Elf32_Word` | `0x0` | Some flags. |
+| `sh_addr` | `sizeof Elf@@_Addr` | | The virtual address of the section at runtime. |
+| `sh_offset` | `sizeof Elf@@_Off` | | The file offset (in bytes) to the section described by this header. | `sh_size` | `sizeof Elf64_Xword` or `sizeof Elf32_Word` | | The size of the section described, in bytes. |
+| `sh_link` | `sizeof Elf@@_Word` | | TODO |
+| `sh_info` | `sizeof Elf@@_Word` | | TODO |
+| `sh_addralign` | `sizeof Elf64_Xword` or `sizeof Elf32_Word` | | The alignment of the section described. |
+| `sh_entsize` | `sizeof Elf64_Xword` or `sizeof Elf32_Word` | | The size of every entry if the section described is a table, else 0. |
+
+## The `sh_type` field
+(see https://code.woboq.org/userspace/glibc/elf/elf.h.html#430)
+
+Describes the kind of section this header points to.
+Must be one of:
+
+| Macro name | Description |
+|:----------:|:------------|
+| `SHT_NULL` | This is the type of an unused section header table entry. |
+| `SHT_PROGBITS` | The section contains machine code (also known as "program data") to be executed. |
+| `SHT_SYMTAB` | The section is a symbol table. |
+| `SHT_STRTAB` | The section is a string table, containing NUL-terminated strings all concatenated next to each other. |
+| `SHT_RELA` | The section is a relocation table with addends. |
+| `SHT_REL` | the section is a relocation table but without addends. |
+| `SHT_HASH` | The section is a symbol hash table. |
+| `SHT_DYNAMIC` | The section contains dynamic linking information. |
+| `SHT_NOBITS` | An empty section for program space with no data (bss). This is statically allocated at runtime. |
+| `SHT_DYNSYM` | The section is a dynamic linker symbol table. |
+
+## The `sh_flags` field
+(see https://code.woboq.org/userspace/glibc/elf/elf.h.html#469)
+
+This field describes some flags which apply to the section described:
+
+| Flag name | Description |
+|:---------:|:------------|
+| `SHF_WRITE` | The section can be written to at runtime. |
+| `SHF_ALLOC` | The section needs to be allocated during execution. This is needed, for example, if the section is writable. |
+| `SHF_EXECINSTR` | The section contains executable bits. |
+| `SHF_STRINGS` | The section contains NUL-terminated strings. |
