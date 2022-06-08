@@ -115,6 +115,7 @@ This field describes some flags which apply to the section described:
 
 A symbol table (described by a `SHT_SYMTAB` section) contains multiple entries, each described a single symbol.
 This table must start with an empty entry `{ .st_name = 0, .st_value = 0x0, .st_size = 0x0, .st_info = ELF@@_ST_INFO(STB_LOCAL, STT_NOTYPE), .st_other = STV_DEFAULT, .st_shndx = STN_UNDEF }`.
+The section header referencing this table must have its field `sh_entsize` set to `sizeof Elf@@_Sym`.
 
 ### Structure of a symbol table entry
 (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#517)
@@ -125,7 +126,7 @@ This is one of the structures which changes depending on 32 or 64 bit object fil
 | Field name | Size | Description |
 |:----------:|:----:|:------------|
 | `st_name` | `sizeof Elf32_Word` | The index (in bytes) of the symbol name in the string table. |
-| `st_value` | `sizeof Elf32_Addr` | The address of the value inside the referenced section. |
+| `st_value` | `sizeof Elf32_Addr` | The offset (in bytes) of the value, from the beginning of the referenced section. |
 | `st_size` | `sizeof Elf32_Word` | The size (in bytes) of the value. |
 | `st_info` | `sizeof unsigned char` | The type of a symbol alongside its binding. |
 | `st_other` | `sizeof unsigned char` | The visibility of a symbol. This needs to be encoded using the `ELF32_ST_VISIBILITY(o)` macro. |
@@ -139,7 +140,7 @@ This is one of the structures which changes depending on 32 or 64 bit object fil
 | `st_info` | `sizeof unsigned char` | The type of a symbol alongside its binding. |
 | `st_other` | `sizeof unsigned char` | The visibility of a symbol. This needs to be encoded using the `ELF64_ST_VISIBILITY(o)` macro. |
 | `st_shndx` | `sizeof Elf64_Section` | The section index to reference which section this symbol is found inside. `STN_UNDEF` if no section references this symbol. |
-| `st_value` | `sizeof Elf64_Addr` | The address of the value inside the referenced section. |
+| `st_value` | `sizeof Elf64_Addr` | The offset (in bytes) of the value, from the beginning of the referenced section. |
 | `st_size` | `sizeof Elf64_XWord` | The size (in bytes) of the value. |
 
 ### The `st_info` field
@@ -172,3 +173,43 @@ This is constructed using the `ELF@@_ST_INFO(binding, type)` macro which takes a
 
 This field describes the visibility of the symbol.
 The meaning of "visibility" is actually not really understood at this point.
+
+## Relocation tables entries
+
+The relocation table is used as a patching mecanism for symbols whose addresses are not yet known, but will be eventually.
+Its name (either `.rel.X` or `.rela.X`) contains the name of the section (`X`) to which relocation will be applied to (e.g. the table `.rela.text` relocates symbols found in the `.text` section).
+This is the linker's job to exploit this table to patch the executable code with the correct resolved addresses.
+
+Relocation entries come in two flavors:
+- Absolute symbol addresses (also known as "without addend").
+
+  The structure of such entry is as follows:
+
+| Field name | Size | Description |
+|:----------:|:----:|:------------|
+| `r_offset` | `sizeof Elf@@_Addr` | This is the offset at which to patch the ELF file, from the beginning of the parent section. |
+| `r_info` | `sizeof Elf64_Xword` or `sizeof Elf32_Word` | Holds various information about the relocation entry, such as the type of relocation and the index of the symbol to be relocated. |
+
+- Relative symbol addresses ("with addend").
+
+  The structure is organised as follows:
+
+| Field name | Size | Description |
+|:----------:|:----:|:------------|
+| `r_offset` | `sizeof Elf@@_Addr` | This is the offset at which to patch the ELF file, from the beginning of the parent section. |
+| `r_info` | `sizeof Elf64_Xword` or `sizeof Elf32_Word` | Holds various information about the relocation entry, such as the type of relocation and the index of the symbol to be relocated. |
+| `r_addend` | `sizeof Elf64_Sxword` or `sizeof Elf32_Sword` | The relative offset from the referenced symbol which points to the symbol to relocate. |
+
+### The `r_info` field
+
+This field holds information about a relocation type, and the relative symbol which forms the basis of this relocation.
+This is generated using the `ELF@@_R_INFO` macro. Each individual part can be retrieved by calling the macros `ELF@@_R_SYM` and `ELF@@_R_TYPE`.
+
+The type of the relocation is specified using the `R_*` macros. (see https://code.woboq.org/userspace/glibc/elf/elf.h.html#2723)
+
+The symbol part of this field is the index of the symbol (minus 1) inside the `.symtab` section and corresponds to the symbol used as the basis for determining the address used for patching.
+
+### The `r_addend` field
+
+This field is used to add an offset to the base symbol's address.
+This makes it possible to reference an address from the beginning of a section (e.g. `.data + 4`) or other symbols.
